@@ -1,0 +1,22 @@
+# Environnements Python
+venv/
+.venv/
+
+# Fichiers Python temporaires
+__pycache__/
+*.pyc
+
+# Configuration privée
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+
+# Modèles et données (non envoyés sur GitHub)
+models/*.joblib
+data/*.csv
+reports/*.csv

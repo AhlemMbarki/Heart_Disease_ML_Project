@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10243e">
+  <title>HeartCare — Analyse cardiaque</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark">♥</span><span>HeartCare<small>HEALTH ANALYTICS</small></span></a>
+  <div class="top-status"><span class="status-dot"></span> Application de démonstration ML</div>
+</header>
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">PROJET MACHINE LEARNING · CLASSIFICATION</p>
+      <h1>Analyse du <span>risque cardiaque</span></h1>
+      <p class="hero-text">Renseignez les informations du patient. Le modèle entraîné analysera les caractéristiques et affichera sa prédiction.</p>
+      <div class="hero-note"><span class="note-icon">ⓘ</span> Les champs doivent correspondre aux données disponibles du patient.</div>
+    </div>
+    <div class="hero-art" aria-hidden="true"><div class="pulse-circle"><span>♥</span><i></i><b></b></div><div class="pulse-line"></div></div>
+  </section>
+
+  <div class="section-heading"><div><p class="eyebrow">INFORMATIONS DU PATIENT</p><h2>Paramètres d'analyse</h2></div><span class="field-count">11 paramètres</span></div>
+  <form id="prediction-form" class="form-card">
+    <div class="form-section-title"><span class="section-icon">01</span><div><h3>Informations générales</h3><p>Profil et mesures cardiovasculaires</p></div></div>
+    <div class="grid">
+      <label>Âge <span class="unit">ANNÉES</span><input type="number" name="Age" min="1" max="120" value="45" required></label>
+      <label>Sexe<select name="Sex"><option value="M">Homme</option><option value="F">Femme</option></select></label>
+      <label>Pression artérielle au repos <span class="unit">mmHg</span><input type="number" name="RestingBP" min="50" max="250" value="130" required></label>
+      <label>Cholestérol <span class="unit">mg/dl</span><input type="number" name="Cholesterol" min="0" max="700" value="230" required></label>
+      <label>Glycémie à jeun supérieure à 120 mg/dl<select name="FastingBS"><option value="0">Non</option><option value="1">Oui</option></select></label>
+      <label>Fréquence cardiaque maximale <span class="unit">BPM</span><input type="number" name="MaxHR" min="40" max="250" value="150" required></label>
+    </div>
+    <div class="form-divider"></div>
+    <div class="form-section-title"><span class="section-icon">02</span><div><h3>Examens et symptômes</h3><p>Résultats et observations cliniques</p></div></div>
+    <div class="grid">
+      <label>Type de douleur thoracique<select name="ChestPainType"><option value="ATA">ATA — Angine atypique</option><option value="TA">TA — Angine typique</option><option value="NAP">NAP — Douleur non angineuse</option><option value="ASY">ASY — Asymptomatique</option></select></label>
+      <label>ECG au repos<select name="RestingECG"><option value="Normal">Normal</option><option value="ST">ST</option><option value="LVH">LVH</option></select></label>
+      <label>Angine induite par l'effort<select name="ExerciseAngina"><option value="N">Non</option><option value="Y">Oui</option></select></label>
+      <label>Oldpeak <span class="unit">VALEUR</span><input type="number" name="Oldpeak" min="-5" max="10" step="0.1" value="0.0" required></label>
+      <label>Pente du segment ST<select name="ST_Slope"><option value="Up">Up</option><option value="Flat">Flat</option><option value="Down">Down</option></select></label>
+    </div>
+    <div class="submit-row"><p>Vérifiez les informations avant de lancer l'analyse.</p><button id="submit-button" type="submit"><span>Analyser le patient</span><span class="button-arrow">→</span></button></div>
+  </form>
+
+  <section id="result" class="result hidden" aria-live="polite" aria-atomic="true"></section>
+  <footer><div class="footer-brand">♥ HeartCare <span>Machine Learning Demo</span></div><p>Outil pédagogique — cette prédiction ne constitue pas un diagnostic médical et ne remplace pas l'avis d'un professionnel de santé.</p></footer>
+</main>
+<script>
+const form = document.getElementById('prediction-form');
+const result = document.getElementById('result');
+const submitButton = document.getElementById('submit-button');
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(form).entries());
+  for (const key of ['Age','RestingBP','Cholesterol','FastingBS','MaxHR','Oldpeak']) data[key] = Number(data[key]);
+  result.className = 'result loading-result';
+  result.innerHTML = '<div class="loading-spinner"></div><div><h2>Analyse en cours…</h2><p>Le modèle traite les informations saisies.</p></div>';
+  result.scrollIntoView({behavior:'smooth', block:'center'});
+  submitButton.disabled = true;
+  submitButton.querySelector('span:first-child').textContent = 'Analyse en cours…';
+  try {
+    const response = await fetch('/api/predict', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+    });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error || 'Une erreur est survenue pendant la prédiction.');
+    const positive = Number(answer.prediction) === 1;
+    const probability = Math.max(0, Math.min(100, Number(answer.probability_class_1) * 100));
+    const safeModel = String(answer.model ?? 'Modèle non précisé').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    result.className = `result ${positive ? 'result-positive' : 'result-negative'}`;
+    result.innerHTML = `
+      <div class="result-topline"><span class="result-kicker">RÉSULTAT DE LA PRÉDICTION</span><span class="result-chip">Analyse terminée</span></div>
+      <div class="result-main"><div class="result-symbol">${positive ? '!' : '✓'}</div><div class="result-copy"><h2>${positive ? 'Signal de maladie cardiaque détecté' : 'Aucun signal de maladie cardiaque détecté'}</h2><p>${positive ? 'Selon les caractéristiques saisies, le modèle prédit la classe 1.' : 'Selon les caractéristiques saisies, le modèle prédit la classe 0.'}</p></div></div>
+      <div class="probability-block"><div class="probability-label"><span>Probabilité estimée de la classe 1</span><strong>${probability.toFixed(1)} %</strong></div><div class="progress-track"><div class="progress-fill" style="width:${probability.toFixed(1)}%"></div></div><p class="probability-hint">Cette valeur correspond à la probabilité estimée par le modèle pour la classe « maladie cardiaque ».</p></div>
+      <div class="result-meta"><span>Modèle utilisé</span><strong>${safeModel}</strong></div>
+      <p class="medical-notice"><strong>Important :</strong> ${answer.notice || 'Résultat pédagogique uniquement — ne constitue pas un diagnostic médical.'}</p>`;
+    result.scrollIntoView({behavior:'smooth', block:'center'});
+  } catch (error) {
+    result.className = 'result result-error';
+    result.innerHTML = `<h2>Impossible de réaliser l'analyse</h2><p>${String(error.message).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p>`;
+  } finally {
+    submitButton.disabled = false;
+    submitButton.querySelector('span:first-child').textContent = 'Analyser le patient';
+  }
+});
+</script>
+</body>
+</html>
